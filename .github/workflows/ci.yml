@@ -1,0 +1,45 @@
+name: CI
+
+# The check a pull request shows before it is merged. One step per Makefile
+# entry point, so a contract case cannot stop being executed unnoticed: format
+# and vet run first, then the unit tests, the acceptance suite that carries the
+# design scenarios, and the packaging path operators install from. A failure
+# names the target that broke.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Format and vet
+        run: make lint
+
+      - name: Unit tests
+        run: make test
+
+      - name: Acceptance suite
+        run: make acceptance
+
+      - name: Package the extension artifact
+        run: make package
