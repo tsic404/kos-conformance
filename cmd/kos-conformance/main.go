@@ -7,6 +7,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 
 	"github.com/tsic404/kos-conformance/acceptance"
@@ -19,31 +20,45 @@ import (
 var registry = acceptance.Registry{}
 
 func main() {
-	if len(os.Args) < 2 {
-		usage()
-		os.Exit(2)
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+// run executes one command line and returns the status the entry exits with.
+// It keeps the command shape and every stream the process uses, so the entry
+// stays testable without forking the binary.
+func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) < 1 {
+		usage(stderr)
+		return 2
 	}
 	var err error
-	switch os.Args[1] {
+	switch args[0] {
 	case "cases":
-		err = cases(os.Args[2:])
+		err = printCases(stdout)
 	case "digest":
-		err = digest()
+		err = printDigest(stdout)
 	case "run":
-		err = run(os.Args[2:])
+		return runCaseSet(args[1:], stdout, stderr)
 	default:
-		usage()
-		os.Exit(2)
+		usage(stderr)
+		return 2
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "kos-conformance:", err)
-		os.Exit(1)
+		return fail(stderr, err)
 	}
+	return 0
+}
+
+// fail writes one entry error and returns the status a failed command exits
+// with.
+func fail(stderr io.Writer, err error) int {
+	fmt.Fprintln(stderr, "kos-conformance:", err)
+	return 1
 }
 
 // usage states the three commands and the run flags.
-func usage() {
-	fmt.Fprint(os.Stderr, `usage: kos-conformance <command> [flags]
+func usage(stderr io.Writer) {
+	fmt.Fprint(stderr, `usage: kos-conformance <command> [flags]
 
 commands:
   cases    print the distribution case set and its digest
@@ -57,44 +72,47 @@ run flags:
 `)
 }
 
-// cases prints the shipped case set with its digest.
-func cases(_ []string) error {
-	return acceptance.Cases(os.Stdout, acceptance.Standard())
+// printCases prints the shipped case set with its digest.
+func printCases(stdout io.Writer) error {
+	return acceptance.Cases(stdout, acceptance.Standard())
 }
 
-// digest prints the case-set digest alone, which a distribution records.
-func digest() error {
-	fmt.Println(acceptance.Standard().Digest())
+// printDigest prints the case-set digest alone, which a distribution records.
+func printDigest(stdout io.Writer) error {
+	fmt.Fprintln(stdout, acceptance.Standard().Digest())
 	return nil
 }
 
-// run executes the case set against one provider and writes the report.
-func run(args []string) error {
+// runCaseSet executes the case set against one provider and writes the report.
+// A conclusion other than passed exits non-zero after the report is written, so
+// a caller scripting the entry sees the verdict.
+func runCaseSet(args []string, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("run", flag.ContinueOnError)
+	flags.SetOutput(stderr)
 	provider := flags.String("provider", "", "provider under test")
 	distributionDigest := flags.String("distribution-digest", "", "the distribution's recorded digest")
 	asJSON := flags.Bool("json", false, "print the report as JSON")
 	if err := flags.Parse(args); err != nil {
-		return err
+		return fail(stderr, err)
 	}
 	if *provider == "" {
-		return fmt.Errorf("run needs -provider")
+		return fail(stderr, fmt.Errorf("run needs -provider"))
 	}
 	if *distributionDigest == "" {
-		return fmt.Errorf("run needs -distribution-digest: a run without the record cannot be comparable")
+		return fail(stderr, fmt.Errorf("run needs -distribution-digest: a run without the record cannot be comparable"))
 	}
 	report := acceptance.NewRunner(acceptance.Standard(), registry).Run(context.Background(), *provider, *distributionDigest)
 	var err error
 	if *asJSON {
-		err = acceptance.JSON(os.Stdout, report)
+		err = acceptance.JSON(stdout, report)
 	} else {
-		err = acceptance.Text(os.Stdout, report)
+		err = acceptance.Text(stdout, report)
 	}
 	if err != nil {
-		return err
+		return fail(stderr, err)
 	}
 	if report.Verdict != acceptance.VerdictPassed {
-		os.Exit(1) // the report is written; a caller scripting the entry sees the conclusion
+		return 1
 	}
-	return nil
+	return 0
 }

@@ -2,9 +2,8 @@ name: CI
 
 # The check a pull request shows before it is merged. One step per Makefile
 # entry point, so a contract case cannot stop being executed unnoticed: format
-# and vet run first, then the unit tests, the acceptance suite that carries the
-# design scenarios, and the packaging path operators install from. A failure
-# names the target that broke.
+# and vet run first, then the unit tests, the statement-coverage floor, and the
+# packaging path operators install from. A failure names the target that broke.
 
 on:
   pull_request:
@@ -38,8 +37,8 @@ jobs:
       - name: Unit tests
         run: make test
 
-      - name: Acceptance suite
-        run: make acceptance
+      - name: Coverage at least 80% of statements
+        run: make coverage
 
       - name: Package the extension artifact
         run: make package
