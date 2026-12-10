@@ -5,8 +5,10 @@
 package main
 
 import (
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 
@@ -14,24 +16,39 @@ import (
 )
 
 func main() {
-	out := flag.String("out", "dist", "directory the artifact is written to")
-	flag.Parse()
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+// run executes one command line and returns the status the entry exits with.
+func run(args []string, stdout, stderr io.Writer) int {
+	flags := flag.NewFlagSet(os.Args[0], flag.ContinueOnError)
+	flags.SetOutput(stderr)
+	out := flags.String("out", "dist", "directory the artifact is written to")
+	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0 // -h is a successful request for the help it just printed
+		}
+		return 2 // the flag package has already written the usage
+	}
 
 	pkg, archive, err := release.Package()
 	if err != nil {
-		fail("pack %s: %v", release.Identifier, err)
+		return fail(stderr, "pack %s: %v", release.Identifier, err)
 	}
 	if err := os.MkdirAll(*out, 0o755); err != nil {
-		fail("create output directory %s: %v", *out, err)
+		return fail(stderr, "create output directory %s: %v", *out, err)
 	}
 	name := filepath.Join(*out, release.Identifier+"-"+release.Version+".tgz")
 	if err := os.WriteFile(name, archive, 0o644); err != nil {
-		fail("write artifact %s: %v", name, err)
+		return fail(stderr, "write artifact %s: %v", name, err)
 	}
-	fmt.Printf("artifact: %s\ndigest: %s\n", name, pkg.Digest)
+	fmt.Fprintf(stdout, "artifact: %s\ndigest: %s\n", name, pkg.Digest)
+	return 0
 }
 
-func fail(format string, args ...any) {
-	fmt.Fprintf(os.Stderr, format+"\n", args...)
-	os.Exit(1)
+// fail writes one entry error and returns the status a failed command exits
+// with.
+func fail(stderr io.Writer, format string, args ...any) int {
+	fmt.Fprintf(stderr, format+"\n", args...)
+	return 1
 }

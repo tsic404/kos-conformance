@@ -85,8 +85,8 @@ bin/kos-conformance run -provider <name> -distribution-digest <sha256:...> [-jso
 ```sh
 make lint        # gofmt 检查与 go vet
 make test        # go test ./...
-make acceptance  # tests/acceptance/CONF-TC-1..4 与 KOSD-TC-155，逐条复现设计场景
+make coverage    # Go 语句覆盖率，低于 80% 失败
 make package     # 产出扩展包并打印摘要
 ```
 
-验收用例目录以设计编号命名，一条用例一个目录。
+全部用例以 `<场景>__<可观察结果>` 命名，设计编号只在注释与映射中追溯。
