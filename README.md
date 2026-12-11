@@ -4,81 +4,79 @@ KOS 平台项目：契约测试套件 — 能力、Provider、扩展与应用的
 
 kos-conformance 按发行版用例集验证能力、Provider、扩展与应用，输出逐条结果与用例集摘要。它不提供产品页面，不写能力状态：运行由运行者直接执行，结论留在报告里。
 
-- 设计：`tsic/kos-design` 仓的 `kos-conformance/`（范围、契约、验收、决策记录）
+本仓只发行套件本身，不链接任何 Provider 实现。单独运行本仓二进制时，全部用例记为未执行（`not-run`），整体结论不是 `passed`，退出码非零；发行版在自己的入口注册实现后，同一运行器才给出真实结果。
 
-## 模块
-
-| 组 | 模块 | 职责 | 拥有的状态 |
-|---|---|---|---|
-| 能力 | `capability/` | 能力用例集：基线的卷、快照、HTTP 入口，以及能力作用域、信任与需求规则 | 无 |
-| Provider | `provider/` | 注册、状态与退场用例 | 无 |
-| 扩展 | `extension/` | 包、声明、对象类与控制器用例 | 无 |
-| 应用 | `app/` | 清单与会话用例 | 无 |
-| 验收 | `acceptance/` | 运行器与结果摘要 | 无 |
-
-用例集模型的公共类型（组、用例、用例集、摘要）在模块根的 `conformance` 包；运行入口在 `cmd/kos-conformance`。
-
-## 用例集
-
-发行版用例集按四组组织。每条用例带所属组、它验证的契约条目与判据版本；没有契约归属的用例在构造时就被拒绝，因此报告里不存在未归属的行。
-
-| 组 | 用例集 | 覆盖契约 |
-|---|---|---|
-| 能力 | `kos/conformance/storage-volume-v1` | KOSD-C-09 |
-| 能力 | `kos/conformance/storage-snapshot-v1` | KOSD-C-09 |
-| 能力 | `kos/conformance/network-http-endpoint-v1` | KOSD-C-09 |
-| 能力 | `kos/conformance/capability-scope-v1` | KOSD-C-09 |
-| 能力 | `kos/conformance/capability-trust-v1` | KOSD-C-10 |
-| 能力 | `kos/conformance/capability-demand-v1` | KOSD-C-11 |
-| Provider | `kos/conformance/provider-registration-v1` | KOSD-C-47 |
-| Provider | `kos/conformance/provider-deprovision-v1` | KOSD-C-48 |
-| 扩展 | `kos/conformance/extension-package-v1` | KOSD-C-17 |
-| 扩展 | `kos/conformance/extension-declaration-v1` | KOSD-C-18 |
-| 扩展 | `kos/conformance/extension-object-class-v1` | KOSD-C-19 |
-| 扩展 | `kos/conformance/extension-controller-v1` | KOSD-C-20 |
-| 应用 | `kos/conformance/app-manifest-v1` | KOSD-C-73 |
-| 应用 | `kos/conformance/app-session-v1` | KOSD-C-75 |
-
-能力组的卷、快照与 HTTP 入口三组用例集接手自 kosd 的发行版用例集，用例标识沿用。
-
-## 用例集摘要
-
-摘要覆盖用例集合与每条用例的判据版本，形如 `sha256:<hex>`，随报告输出，在构造用例集时算出。
-
-- 同一用例集重复运行给出相同摘要。
-- 集合变化（增删用例或用例集）或任一判据版本变化，摘要都不同。
-- 描述文字不计入摘要：措辞不是判据；判据变化改判据版本。
-- 用例集按标识编码，声明顺序不影响摘要；用例按执行顺序编码。
-
-发行版把 `kos-conformance digest` 的输出作为记录，运行报告把它与实际执行的摘要并列。
-
-## 报告与结论
-
-一次运行输出一份报告：每条用例给出 `passed`、`failed` 或 `not-run` 之一，未通过项与未执行项分列。
-
-- 单条用例失败不中止运行，其余用例照常给出结果。
-- 用例因前置不满足而未运行（`acceptance.ErrPrerequisite`）记为未执行，不计入通过项。
-- 没有注册实现的 Provider 全部记为未执行，绝不计为通过。
-- 整体结论：运行摘要与发行版记录一致且全部用例通过才记 `passed`；一致但存在未通过或未执行记 `failed`；摘要不一致记 `incomparable`，报告同时给出运行摘要与发行版摘要。
-
-## 扩展制品
-
-本产品按独立扩展交付：声明由 `release/` 给出，包由 kos-sdk 的打包工具产出，装载与卸载走系统组件的同一通道。
-
-- 声明面取 KOSD-C-18 的字段集合（`id`、`version`、`frameworkVersion`、`contributions`、`dependencies`、`permissions`、`config`、`status`、`uninstallRetention`），字段集合与 kos-sdk 的清单结构一致，不新增字段，也不为缺项补默认值。本产品不贡献任何类别：没有页面、窗口、对象类、控制器、能力与设置项，也不声明写入范围，所以装载不产生终端用户页面或窗口，也不改变内核 kind 集合、能力基线与写者表。
-- 打包：`make package`（`cmd/kos-conformance-package`）调用 kos-sdk 的 `packaging.Pack` 产出 `dist/kos-conformance-0.1.0.tgz` 并打印摘要。包内只有 `manifest.json`、`digest` 与清单声明的资产（本产品没有 UI 资产）；摘要覆盖清单与全部资产，`packaging.Verify` 是安装路径对包的检查，第一方与第三方同一条路径。
-- 装载与卸载：以系统组件安装——把包放到分发位置，用该包的摘要创建系统组件对象（`spec.package.reference` 指向包、`spec.package.digest` 取打印的摘要）；卸载即删除该系统组件。没有本产品专用的安装入口、API 或清单字段。
+- 设计（内部资料，需 `tsic/kos-design` 仓访问权限；不是使用前提）：该仓 `kos-conformance/` 的范围、契约、验收与决策记录。
 
 ## 运行入口
 
+前置：Go 1.26 或更新（见 `go.mod`）与 `make`；在本仓检出内执行。
+
 ```sh
 make build
-bin/kos-conformance cases                     # 四组用例集与摘要
-bin/kos-conformance digest                    # 发行版记录的用例集摘要
-bin/kos-conformance run -provider <name> -distribution-digest <sha256:...> [-json]
+bin/kos-conformance digest
 ```
 
-`run` 只执行二进制内注册的实现，并要求给出发行版记录：没有记录的运行无法判定可比。本仓只发行套件本身，不链接任何 Provider 实现，因此这里 `run` 的逐条结果是未执行；发行版在自己的入口注册实现（`acceptance.Registry`）后，同一运行器给出真实结果。结论不是 `passed` 时退出码非零。运行入口以运行者身份执行，不写能力状态，也不提供产品页面。
+预期输出（一行，同一用例集固定）：
+
+```text
+sha256:253f698a55a249ebd3118a725d40a05382ebcd980a901620508a3424d4415409
+```
+
+`bin/kos-conformance cases` 打印同一摘要，再按能力、Provider、扩展、应用四组列出全部用例：
+能力 19 条、Provider 7 条、扩展 10 条、应用 8 条，共 44 条；每行给出用例集、用例、契约条目与判据版本。
+完整矩阵与逐行预期见[用例集参考](docs/reference.md#用例集)。
+
+`run` 需要构建后的二进制、一个 Provider 名和发行版记录的用例集摘要。下面的命令直接使用本 checkout 的用例集摘要演示裸套件，可原样执行：
+
+```sh
+make build
+bin/kos-conformance run -provider example-provider \
+  -distribution-digest sha256:253f698a55a249ebd3118a725d40a05382ebcd980a901620508a3424d4415409
+```
+
+- `-provider`：被测 Provider 名；二进制内必须已注册该 Provider 的实现（`acceptance.Registry`）。
+- `-distribution-digest`：发行版记录的用例集摘要；没有记录的运行无法判定可比。
+
+本 checkout 的摘要只用于演示；正式验证必须取独立记录的发行摘要，并在二进制内注册被测 Provider 的实现。
+
+本仓二进制未注册任何实现，因此上面的命令运行后，报告首部与计数为：
+
+```text
+provider:            example-provider
+run digest:          sha256:253f698a55a249ebd3118a725d40a05382ebcd980a901620508a3424d4415409
+distribution digest: sha256:253f698a55a249ebd3118a725d40a05382ebcd980a901620508a3424d4415409
+verdict:             failed
+```
+
+每条用例为 `not-run`（首条示例）：
+
+```text
+  not-run  kos/conformance/storage-volume-v1 volume.provision  KOSD-C-09@v1  observed: no implementation is registered for provider example-provider
+```
+
+报告末尾为 `failed (0)`、`not run (44)`，退出码 1。这不是通过，也不表示 Provider 不合格；
+发行版注册实现后才产生真实逐条结果。摘要不一致时 `verdict: incomparable`，报告同时给出运行摘要与
+发行版摘要，退出码同样非零。`-json` 输出同内容的机器可读报告。
+
+## 文档导航
+
+| 主题 | 权威位置 |
+|---|---|
+| <a id="模块"></a>模块 | [模块职责](docs/reference.md#模块) |
+| <a id="用例集"></a>用例集 | [四组用例矩阵](docs/reference.md#用例集) |
+| <a id="用例集摘要"></a>用例集摘要 | [摘要覆盖与可比性](docs/reference.md#用例集摘要) |
+| <a id="报告与结论"></a>报告与结论 | [逐条结果、失败与未执行](docs/operations.md#报告与结论) |
+| <a id="扩展制品"></a>扩展制品 | [声明、打包、装载与卸载](docs/operations.md#扩展制品) |
+| 开发与测试 | [自测与用例命名](docs/development.md#自测) |
+
+## 边界
+
+- 不提供产品页面，不写能力状态；运行由运行者直接执行。
+- 未运行（`not-run`）的用例不计入通过，没有注册实现的 Provider 全部记为未执行。
+- 整体结论只在运行摘要与发行版记录一致且全部用例通过时为 `passed`；存在未通过或未执行项时为 `failed`，
+  摘要不一致时为 `incomparable`。
+- 不把自报结果当作验证，不替代项目验收或实现仓的验收用例。
 
 ## 自测
 
@@ -89,4 +87,4 @@ make coverage    # Go 语句覆盖率，低于 80% 失败
 make package     # 产出扩展包并打印摘要
 ```
 
-全部用例以 `<场景>__<可观察结果>` 命名，设计编号只在注释与映射中追溯。
+用例命名与开发细节见[开发与测试](docs/development.md#自测)。
