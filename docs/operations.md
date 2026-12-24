@@ -41,7 +41,7 @@ verdict:             failed
 本产品按独立扩展交付：声明由 `release/` 给出，包由 kos-sdk 的打包工具产出，装载与卸载走系统组件的同一通道。
 
 - 声明面取本仓 `go.mod` 锁定的 kos-sdk `v0.0.0-20261105095206-0a281eb1d790` 的 `manifest.ExtensionManifest` 字段集合（`id`、`version`、`frameworkVersion`、`contributions`、`dependencies`、`permissions`、`config`、`status`、`uninstallRetention`），也是 `dist/kos-conformance-0.1.0.tgz` 内 `manifest.json` 的实际顶层字段。该字段集合只描述这个锁定的打包版本；SDK 升级后字段集合可能变化，以当时依赖版本的 `manifest.ExtensionManifestFields` 为准，不能把这组键当作新版 SDK 的通用字段（当前 kos-sdk 主线的同名结构已使用 `identifier`、`configuration`、`retention` 等字段）。本产品不贡献任何类别：没有页面、窗口、对象类、控制器、能力与设置项，也不声明写入范围，所以装载不产生终端用户页面或窗口，也不改变内核 kind 集合、能力基线与写者表。
-- 打包：`make package`（`cmd/kos-conformance-package`）调用 kos-sdk 的 `packaging.Pack` 产出 `dist/kos-conformance-0.1.0.tgz` 并打印摘要。包内只有 `manifest.json`、`digest` 与清单声明的资产（本产品没有 UI 资产）；摘要覆盖清单与全部资产，`packaging.Verify` 是安装路径对包的检查，第一方与第三方同一条路径。`make package` 成功只表示产出了包；安装路径仍以 `packaging.Verify` 的结果为准。
+- 打包：`make package`（`cmd/kos-conformance-package`）调用 kos-sdk 的 `packaging.Pack` 产出 `dist/kos-conformance-0.1.0.tgz` 与同名 `.digest` 并打印摘要。包内只有 `manifest.json`、`digest` 与清单声明的资产（本产品没有 UI 资产）；摘要覆盖清单与全部资产，`packaging.Verify` 是安装路径对包的检查，第一方与第三方同一条路径。`make package` 成功只表示产出了包；安装路径仍以 `packaging.Verify` 的结果为准。
 
   ```text
   artifact: dist/kos-conformance-0.1.0.tgz

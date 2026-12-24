@@ -84,7 +84,9 @@ verdict:             failed
 make lint        # gofmt 检查与 go vet
 make test        # go test ./...
 make coverage    # Go 语句覆盖率，低于 80% 失败
-make package     # 产出扩展包并打印摘要
+make package     # 产出扩展包与 .digest 并打印摘要
 ```
+
+合入 `main` 或推送 `v*` 标签后，CI 的 `publish` 作业把同一包与 `.digest` 发布到 `ghcr.io/tsic404/kos-conformance`（标签 `main`、`sha-<提交短码>` 或标签名），可用 `oras pull ghcr.io/tsic404/kos-conformance:<tag>` 取回。
 
 用例命名与开发细节见[开发与测试](docs/development.md#自测)。
