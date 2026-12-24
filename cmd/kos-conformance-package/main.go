@@ -1,7 +1,7 @@
-// Command kos-conformance-package writes this product's extension artifact
-// through the SDK packing path. It is author tooling: distributing the artifact
-// and installing it as a system component use the standard channel, not this
-// command.
+// Command kos-conformance-package writes this product's extension artifact and
+// its digest sidecar through the SDK packing path. It is author tooling:
+// distributing the artifact and installing it as a system component use the
+// standard channel, not this command.
 package main
 
 import (
@@ -41,6 +41,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 	name := filepath.Join(*out, release.Identifier+"-"+release.Version+".tgz")
 	if err := os.WriteFile(name, archive, 0o644); err != nil {
 		return fail(stderr, "write artifact %s: %v", name, err)
+	}
+	digestPath := name + ".digest"
+	if err := os.WriteFile(digestPath, []byte(pkg.Digest.String()+"\n"), 0o644); err != nil {
+		return fail(stderr, "write digest %s: %v", digestPath, err)
 	}
 	fmt.Fprintf(stdout, "artifact: %s\ndigest: %s\n", name, pkg.Digest)
 	return 0

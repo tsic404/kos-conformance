@@ -35,6 +35,13 @@ func TestPackageCommand__WritesTheArtifactNamedByIdentityAndVersion(t *testing.T
 	if err != nil {
 		t.Fatalf("read the artifact: %v", err)
 	}
+	sidecar, err := os.ReadFile(name + ".digest")
+	if err != nil {
+		t.Fatalf("read the digest sidecar: %v", err)
+	}
+	if string(sidecar) != digest.String()+"\n" {
+		t.Fatalf("digest sidecar = %q, want %q", sidecar, digest.String()+"\n")
+	}
 	verified, err := packaging.Verify(archive, digest)
 	if err != nil {
 		t.Fatalf("verify the written artifact: %v", err)
@@ -57,6 +64,26 @@ func TestPackageCommand__FailsOnAnUnusableOutputDirectory(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "create output directory") {
 		t.Fatalf("stderr is %q, want the output directory error", stderr.String())
+	}
+	if stdout.Len() != 0 {
+		t.Fatalf("a failed pack printed %q", stdout.String())
+	}
+}
+
+// TestPackageCommand__FailsWhenTheDigestSidecarCannotBeWritten keeps a build
+// from reporting success when the archive landed but its digest did not, since
+// an install request would then have nothing to verify against (KOSD-C-17).
+func TestPackageCommand__FailsWhenTheDigestSidecarCannotBeWritten(t *testing.T) {
+	out := t.TempDir()
+	if err := os.Mkdir(filepath.Join(out, release.Identifier+"-"+release.Version+".tgz.digest"), 0o755); err != nil {
+		t.Fatalf("occupy the digest path: %v", err)
+	}
+	var stdout, stderr bytes.Buffer
+	if status := run([]string{"-out", out}, &stdout, &stderr); status != 1 {
+		t.Fatalf("status is %d, want 1", status)
+	}
+	if !strings.Contains(stderr.String(), "write digest") {
+		t.Fatalf("stderr is %q, want the digest write error", stderr.String())
 	}
 	if stdout.Len() != 0 {
 		t.Fatalf("a failed pack printed %q", stdout.String())
